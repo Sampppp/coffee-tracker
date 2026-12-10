@@ -1,0 +1,18 @@
+Field Name	Data Type	Allowed Values / Format Examples	Why Track It	Validation / Requirement
+Roaster	Text	Ceremony Coffee, Neighbors Coffee Roasters, Weird Brothers	Identifies the roasting company, local cafe, or micro-roaster	Required
+Lot / Coffee Name	Text	Finca El Paraiso Gesha, Worka Sakaro, Nyeri Hill Peaberry	Specific release, lot name, or cultivar lot name from roaster	Required
+Origin Country	Text	Colombia, Ethiopia, Kenya	Macro geographical origin, terroir group, and seasonal crop cycle	Required
+Region / Micro-region	Text	Cauca (Piendamó), Gedeb (Gedeo), Nyeri County	Regional microclimate, valley, municipality, or growing district	Recommended
+Producer / Farm / Station	Text	Diego Bermudez, Worka Sakaro Washing Station, Nyeri Hill Estate	Specific farmer, washing station mill, cooperative, or grower	Recommended
+Altitude (MASL)	Integer Number	1850, 1930, 2050	Meters Above Sea Level; higher altitudes yield denser beans and vibrant acidity	Optional
+Variety	Text	Gesha, Pink Bourbon, SL28, Heirloom	Botanical cultivar of Coffea Arabica determining cup flavor lineage	Required
+Base Process	Controlled Dropdown	Washed, Natural, Honey, etc.	Primary processing method separating bean from pulp/cherry	Required (Controlled)
+Additional / Experimental Process	Controlled Dropdown	None, Thermal Shock, Co-ferment, etc.	Secondary biochemical fermentation or inoculations applied	Required (Controlled)
+Roast Level	Controlled Dropdown	Ultra-Light, Light, Light-Medium, etc.	Roast development stage influencing solubility, acidity, and roast flavors	Recommended (Controlled)
+Bag Cost ($)	Currency ($)	$28.00, $22.50, $19.00	Retail purchase price paid in USD before tax and shipping	Required
+Bag Mass (g)	Integer Number (g)	250, 300, 340, 1000	Net mass of coffee in grams contained in the bag package	Required
+Price per 18g Dose ($/dose)	Calculated Currency	Formula: (Bag Cost / Bag Mass) * 18	Practical unit cost for standard 18g pour-over or double espresso basket	Automated Formula
+Primary Flavor Notes	Text	Peach, Strawberry, Bergamot, Blueberry	Dominant cup tasting notes identified by roaster or sensory evaluation	Required
+Secondary / Finish Notes	Text	Lemongrass, Bubblegum, Silky body, Honey	Secondary flavor nuances, tactile mouthfeel, and lingering aftertaste	Recommended
+General Notes	Text	Rest 14-25 days; peak flavor at day 22	Guidance on minimum rest time and peak flavor window for best extraction	Recommended
+Link	Text	Link to product page on website	Reference source data	Recommended
