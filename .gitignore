@@ -1,0 +1,33 @@
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+.venv/
+.streamlit/
+
+# Python tooling
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+
+# Downloaded storefront pages and large local scraper fixtures
+data/raw_pages/
+tests/fixtures/
+
+# Generated manual-review files
+review-queue*.csv
+review-queue*.json
+
+# Local application state and logs
+.coffee-tracker/
+*.log
+
+# Operating-system files
+.DS_Store
+Thumbs.db
