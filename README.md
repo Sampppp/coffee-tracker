@@ -68,11 +68,12 @@ coffee-tracker dashboard
 
 Open http://127.0.0.1:8501. Use `--host` and `--port` to change the bind address. The dashboard includes:
 
-- Overview charts for origins, varieties, base processes, and additional processes.
-- A price explorer with variety/origin summaries and distributions, normalized per 250 g and per 18 g dose.
+- Overview charts for origins, varieties, base processes, and additional processes, plus secondary-process summaries and per-coffee drill-downs with original process text.
+- A flavor explorer using structured tasting-note tags, with common flavors, co-occurring pairs, origin/variety/process associations, any/all tag filters, and matching-coffee tables.
+- A price explorer with variety/origin summaries and distributions, normalized per 250 g and per 18 g dose, with base- and secondary-process filters.
 - An origin map, origin-process heatmap, regional breakdowns, and elevation ranges.
 - Roaster specialization tables and metadata-completeness heatmaps.
-- A searchable coffee browser with current package prices and product links.
+- A searchable coffee browser with description keyword search, flavor-tag filters, current package prices, and product links.
 
 Popularity counts use distinct releases rather than package variants. Price summaries first take each release's median normalized package price, preventing bag sizes and grinds from overweighting coffees with more variants. Sold-out prices are excluded by default in the price explorer. Unknown values remain unknown and can optionally appear in popularity charts. Data is cached for five minutes; use **Refresh database** after scraping or importing reviews.
 

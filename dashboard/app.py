@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable
+from itertools import combinations
 from typing import Any
 
 import pandas as pd
@@ -27,7 +29,7 @@ st.set_page_config(page_title="Coffee Tracker", page_icon="☕", layout="wide")
 
 
 @st.cache_data(ttl=300, show_spinner="Loading coffee catalog…")
-def load_catalog() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def load_flavor_catalog() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     with SessionLocal() as session:
         return catalog_datasets(session)
 
@@ -76,6 +78,61 @@ def bar_chart(counts: pd.DataFrame, label: str, title: str, limit: int = 15) -> 
     figure = px.bar(visible, x="Releases", y=label, orientation="h", title=title)
     figure.update_layout(height=max(320, len(visible) * 28 + 100), margin=dict(l=0, r=20))
     st.plotly_chart(figure, width="stretch")
+
+
+def nested_filter(frame: pd.DataFrame, column: str, selected: list[str]) -> pd.DataFrame:
+    if not selected:
+        return frame
+    return frame[frame[column].apply(lambda items: bool(set(items) & set(selected)))]
+
+
+def flavor_filter(
+    frame: pd.DataFrame, selected: list[str], *, require_all: bool = False
+) -> pd.DataFrame:
+    if not selected:
+        return frame
+    required = set(selected)
+    if require_all:
+        return frame[frame.flavors.apply(lambda items: required.issubset(set(items)))]
+    return nested_filter(frame, "flavors", selected)
+
+
+def flavor_pairs(frame: pd.DataFrame) -> pd.DataFrame:
+    counts: Counter[tuple[str, str]] = Counter()
+    for flavors in frame.flavors:
+        counts.update(combinations(sorted(set(flavors)), 2))
+    rows = [
+        {"Flavor 1": first, "Flavor 2": second, "Releases": count}
+        for (first, second), count in counts.items()
+    ]
+    if not rows:
+        return pd.DataFrame(columns=["Flavor 1", "Flavor 2", "Releases"])
+    return pd.DataFrame(rows).sort_values(
+        ["Releases", "Flavor 1", "Flavor 2"], ascending=[False, True, True]
+    )
+
+
+def secondary_process_summary(frame: pd.DataFrame) -> pd.DataFrame:
+    rows = frame.explode("additional_processes").dropna(subset=["additional_processes"])
+    if rows.empty:
+        return pd.DataFrame()
+    return (
+        rows.groupby("additional_processes")
+        .agg(
+            Releases=("release_id", "nunique"),
+            Roasters=("roaster", "nunique"),
+            Origins=("origin_country", "nunique"),
+            **{
+                "Base processes": (
+                    "base_process",
+                    lambda values: ", ".join(sorted(set(values.dropna()))),
+                )
+            },
+        )
+        .reset_index()
+        .rename(columns={"additional_processes": "Secondary process"})
+        .sort_values(["Releases", "Secondary process"], ascending=[False, True])
+    )
 
 
 def release_prices(packages: pd.DataFrame) -> pd.DataFrame:
@@ -145,7 +202,7 @@ def altitude_label(row: Any) -> str | None:
     return f"{minimum}–{maximum} m"
 
 
-releases_data, packages_data = load_catalog()
+releases_data, packages_data = load_flavor_catalog()
 all_releases = pd.DataFrame(releases_data)
 all_packages = pd.DataFrame(packages_data)
 
@@ -158,7 +215,7 @@ with st.sidebar:
     available_only = st.toggle("Available coffees only", value=False)
     include_unknown = st.toggle("Show unknown values in popularity charts", value=False)
     if st.button("Refresh database", width="stretch"):
-        load_catalog.clear()
+        load_flavor_catalog.clear()
         st.rerun()
     st.caption("Data is cached for five minutes. Refresh after a new scrape or review import.")
 
@@ -177,8 +234,15 @@ if releases.empty:
     st.warning("No coffees match the selected filters.")
     st.stop()
 
-overview_tab, prices_tab, origins_tab, roasters_tab, browser_tab = st.tabs(
-    ["Overview", "Price explorer", "Origins & elevation", "Roaster comparison", "Coffee browser"]
+overview_tab, flavors_tab, prices_tab, origins_tab, roasters_tab, browser_tab = st.tabs(
+    [
+        "Overview",
+        "Flavor explorer",
+        "Price explorer",
+        "Origins & elevation",
+        "Roaster comparison",
+        "Coffee browser",
+    ]
 )
 
 with overview_tab:
@@ -200,12 +264,159 @@ with overview_tab:
         bar_chart(counts, "additional_processes", "Most common additional processes")
         counts = count_values(releases, "origin_country", include_unknown=include_unknown)
         bar_chart(counts, "origin_country", "Most common origins")
+    st.subheader("Secondary process details")
+    secondary_summary = secondary_process_summary(releases)
+    if secondary_summary.empty:
+        st.info("No secondary processes are recorded for the current filters.")
+    else:
+        st.dataframe(secondary_summary, width="stretch", hide_index=True)
+        selected_secondary = st.selectbox(
+            "Inspect coffees by secondary process",
+            secondary_summary["Secondary process"].tolist(),
+        )
+        secondary_coffees = nested_filter(
+            releases, "additional_processes", [selected_secondary]
+        ).copy()
+        secondary_coffees["Secondary processes"] = secondary_coffees.additional_processes.apply(
+            join_values
+        )
+        st.dataframe(
+            secondary_coffees[
+                [
+                    "coffee",
+                    "roaster",
+                    "origin_country",
+                    "base_process",
+                    "Secondary processes",
+                    "raw_process_text",
+                    "product_url",
+                ]
+            ]
+            .rename(
+                columns={
+                    "coffee": "Coffee",
+                    "roaster": "Roaster",
+                    "origin_country": "Origin",
+                    "base_process": "Base process",
+                    "raw_process_text": "Original process text",
+                    "product_url": "Listing",
+                }
+            )
+            .sort_values(["Roaster", "Coffee"]),
+            width="stretch",
+            hide_index=True,
+            column_config={"Listing": st.column_config.LinkColumn(display_text="Open product")},
+        )
+
+with flavors_tab:
+    st.subheader("Flavor profiles")
+    st.caption(
+        "Analysis uses explicit tasting-note tags. Counts are distinct releases; each tag or pair "
+        "is counted at most once per coffee. Associations describe this catalog, not causation."
+    )
+    flavor_controls = st.columns([3, 1])
+    with flavor_controls[0]:
+        selected_flavors = st.multiselect(
+            "Flavor tags", choices(releases, "flavors", nested=True), key="explorer_flavors"
+        )
+    with flavor_controls[1]:
+        require_all_flavors = st.toggle("Require all selected", value=False)
+    flavor_releases = flavor_filter(releases, selected_flavors, require_all=require_all_flavors)
+    tagged = flavor_releases[flavor_releases.flavors.apply(bool)]
+    flavor_metrics = st.columns(3)
+    flavor_metrics[0].metric("Tagged releases", len(tagged))
+    flavor_metrics[1].metric(
+        "Unique tags", len({flavor for values in tagged.flavors for flavor in values})
+    )
+    flavor_metrics[2].metric(
+        "Average tags per tagged coffee",
+        f"{tagged.flavors.apply(len).mean():.1f}" if not tagged.empty else "0.0",
+    )
+    if tagged.empty:
+        st.info("No tagged coffees match these flavor filters.")
+    else:
+        left, right = st.columns(2)
+        with left:
+            common_flavors = count_values(tagged, "flavors", nested=True)
+            bar_chart(common_flavors, "flavors", "Most common flavor tags", limit=20)
+        with right:
+            pairs = flavor_pairs(tagged).head(20)
+            if pairs.empty:
+                st.info("Select coffees with at least two tags to see flavor pairs.")
+            else:
+                pairs["Pair"] = pairs["Flavor 1"] + " + " + pairs["Flavor 2"]
+                figure = px.bar(
+                    pairs.sort_values("Releases"),
+                    x="Releases",
+                    y="Pair",
+                    orientation="h",
+                    title="Most common flavor pairs",
+                )
+                figure.update_layout(height=600, margin=dict(l=0, r=20))
+                st.plotly_chart(figure, width="stretch")
+        st.subheader("Flavor associations")
+        all_flavor_counts = count_values(releases, "flavors", nested=True)
+        association_controls = st.columns(2)
+        with association_controls[0]:
+            association_flavor = st.selectbox(
+                "Flavor to compare", all_flavor_counts.flavors.tolist()
+            )
+        with association_controls[1]:
+            association_dimension = st.selectbox(
+                "Compare by",
+                ["Origin", "Variety", "Base process", "Secondary process"],
+            )
+        dimension_settings = {
+            "Origin": ("origin_country", False),
+            "Variety": ("varieties", True),
+            "Base process": ("base_process", False),
+            "Secondary process": ("additional_processes", True),
+        }
+        dimension, nested = dimension_settings[association_dimension]
+        associated = flavor_filter(releases, [association_flavor])
+        association_counts = count_values(associated, dimension, nested=nested)
+        bar_chart(
+            association_counts,
+            dimension,
+            f"{association_flavor} releases by {association_dimension.lower()}",
+            limit=20,
+        )
+        st.subheader("Matching coffees")
+        flavor_table = flavor_releases.copy()
+        flavor_table["Flavors"] = flavor_table.flavors.apply(join_values)
+        flavor_table["Varieties"] = flavor_table.varieties.apply(join_values)
+        flavor_table["Process"] = flavor_table.apply(process_label, axis=1)
+        st.dataframe(
+            flavor_table[
+                [
+                    "coffee",
+                    "roaster",
+                    "origin_country",
+                    "Varieties",
+                    "Process",
+                    "Flavors",
+                    "product_url",
+                ]
+            ]
+            .rename(
+                columns={
+                    "coffee": "Coffee",
+                    "roaster": "Roaster",
+                    "origin_country": "Origin",
+                    "product_url": "Listing",
+                }
+            )
+            .sort_values(["Roaster", "Coffee"]),
+            width="stretch",
+            hide_index=True,
+            column_config={"Listing": st.column_config.LinkColumn(display_text="Open product")},
+        )
 
 with prices_tab:
     st.subheader("Normalized retail prices")
     available_prices_only = st.toggle("Use available packages only", value=True, key="price_stock")
     price_packages = packages[packages.available] if available_prices_only else packages
-    filter_columns = st.columns(3)
+    filter_columns = st.columns(4)
     with filter_columns[0]:
         price_origins = st.multiselect("Origins", choices(price_packages, "origin_country"))
     with filter_columns[1]:
@@ -214,6 +425,11 @@ with prices_tab:
         )
     with filter_columns[2]:
         price_processes = st.multiselect("Base processes", choices(price_packages, "base_process"))
+    with filter_columns[3]:
+        price_secondary = st.multiselect(
+            "Secondary processes",
+            choices(price_packages, "additional_processes", nested=True),
+        )
     if price_origins:
         price_packages = price_packages[price_packages.origin_country.isin(price_origins)]
     if price_varieties:
@@ -222,6 +438,7 @@ with prices_tab:
         ]
     if price_processes:
         price_packages = price_packages[price_packages.base_process.isin(price_processes)]
+    price_packages = nested_filter(price_packages, "additional_processes", price_secondary)
     prices = release_prices(price_packages)
     if prices.empty:
         st.info("No packages with both mass and price match these filters.")
@@ -358,6 +575,7 @@ with roasters_tab:
     for roaster, group in releases.groupby("roaster"):
         origin_counts = count_values(group, "origin_country")
         process_counts = count_values(group, "base_process")
+        secondary_counts = count_values(group, "additional_processes", nested=True)
         specialization.append(
             {
                 "Roaster": roaster,
@@ -370,6 +588,12 @@ with roasters_tab:
                 else None,
                 "Top process": process_counts.iloc[0].base_process
                 if not process_counts.empty
+                else None,
+                "Secondary processes": len(
+                    {item for values in group.additional_processes for item in values}
+                ),
+                "Top secondary": secondary_counts.iloc[0].additional_processes
+                if not secondary_counts.empty
                 else None,
                 "Median $/250g": group.price_per_250g.median(),
             }
@@ -419,8 +643,8 @@ with roasters_tab:
 
 with browser_tab:
     st.subheader("Search the catalog")
-    search = st.text_input("Coffee, roaster, region, or producer")
-    browser_columns = st.columns(3)
+    search = st.text_input("Search names, descriptions, producers, regions, and flavor text")
+    browser_columns = st.columns(4)
     with browser_columns[0]:
         browser_origins = st.multiselect(
             "Origin", choices(releases, "origin_country"), key="browser_origin"
@@ -433,11 +657,29 @@ with browser_tab:
         browser_processes = st.multiselect(
             "Base process", choices(releases, "base_process"), key="browser_process"
         )
+    with browser_columns[3]:
+        browser_secondary = st.multiselect(
+            "Secondary process",
+            choices(releases, "additional_processes", nested=True),
+            key="browser_secondary",
+        )
+    browser_flavor_controls = st.columns([3, 1])
+    with browser_flavor_controls[0]:
+        browser_flavors = st.multiselect(
+            "Flavor tags", choices(releases, "flavors", nested=True), key="browser_flavors"
+        )
+    with browser_flavor_controls[1]:
+        browser_require_all_flavors = st.toggle(
+            "Require all flavors", value=False, key="browser_all_flavors"
+        )
     browser = releases.copy()
     if search:
         needle = search.casefold()
+        browser["flavor_search"] = browser.flavors.apply(join_values)
         searchable = (
-            browser[["coffee", "roaster", "region", "producer"]].fillna("").agg(" ".join, axis=1)
+            browser[["coffee", "roaster", "region", "producer", "general_notes", "flavor_search"]]
+            .fillna("")
+            .agg(" ".join, axis=1)
         )
         browser = browser[searchable.str.casefold().str.contains(needle, regex=False)]
     if browser_origins:
@@ -448,9 +690,12 @@ with browser_tab:
         ]
     if browser_processes:
         browser = browser[browser.base_process.isin(browser_processes)]
+    browser = nested_filter(browser, "additional_processes", browser_secondary)
+    browser = flavor_filter(browser, browser_flavors, require_all=browser_require_all_flavors)
     browser_table = browser.copy()
     browser_table["Varieties"] = browser_table.varieties.apply(join_values)
     browser_table["Process"] = browser_table.apply(process_label, axis=1)
+    browser_table["Flavors"] = browser_table.flavors.apply(join_values)
     browser_table["Roast"] = browser_table.roast_levels.apply(join_values)
     browser_table["Altitude"] = browser_table.apply(altitude_label, axis=1)
     browser_table = browser_table.rename(
@@ -473,6 +718,7 @@ with browser_tab:
                 "Region",
                 "Varieties",
                 "Process",
+                "Flavors",
                 "Roast",
                 "Altitude",
                 "Available",

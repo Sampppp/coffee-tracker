@@ -43,7 +43,15 @@ def catalog_datasets(session: Session) -> tuple[list[dict[str, Any]], list[dict[
         .order_by(CoffeeRelease.id)
     ).all()
     latest_prices = _latest_prices(session)
-    listings_with_flavors = set(session.scalars(select(ListingFlavorNote.product_listing_id)))
+    flavor_rows = session.scalars(
+        select(ListingFlavorNote).options(selectinload(ListingFlavorNote.flavor_note))
+    ).all()
+    flavors_by_listing: dict[int, dict[str, set[str]]] = {}
+    for flavor in flavor_rows:
+        roles = flavors_by_listing.setdefault(
+            flavor.product_listing_id, {"primary": set(), "secondary": set()}
+        )
+        roles[flavor.note_role].add(flavor.flavor_note.canonical_name)
     release_rows = []
     package_rows = []
     for release in releases:
@@ -66,6 +74,21 @@ def catalog_datasets(session: Session) -> tuple[list[dict[str, Any]], list[dict[
         additional = sorted(process.canonical_name for process in release.additional_processes)
         available = any(price.is_available for _, price in current_packages)
         primary_url = listing_rows[0].product_url if listing_rows else None
+        primary_flavors = sorted(
+            {
+                flavor
+                for listing in listing_rows
+                for flavor in flavors_by_listing.get(listing.id, {}).get("primary", set())
+            }
+        )
+        secondary_flavors = sorted(
+            {
+                flavor
+                for listing in listing_rows
+                for flavor in flavors_by_listing.get(listing.id, {}).get("secondary", set())
+            }
+        )
+        flavors = sorted(set(primary_flavors) | set(secondary_flavors))
         row = {
             "release_id": release.id,
             "roaster": release.roaster.name,
@@ -84,6 +107,9 @@ def catalog_datasets(session: Session) -> tuple[list[dict[str, Any]], list[dict[
             "additional_processes": additional,
             "raw_process_text": release.raw_process_text,
             "roast_levels": roast_levels,
+            "primary_flavors": primary_flavors,
+            "secondary_flavors": secondary_flavors,
+            "flavors": flavors,
             "available": available,
             "listing_count": len(listing_rows),
             "product_url": primary_url,
@@ -98,9 +124,7 @@ def catalog_datasets(session: Session) -> tuple[list[dict[str, Any]], list[dict[
             "has_elevation": release.altitude_min_masl is not None
             or release.altitude_max_masl is not None,
             "has_roast": bool(roast_levels),
-            "has_tasting_notes": any(
-                listing.id in listings_with_flavors for listing in listing_rows
-            ),
+            "has_tasting_notes": bool(flavors),
             "has_complete_package": any(
                 package.mass_grams is not None for package, _ in current_packages
             ),

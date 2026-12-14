@@ -31,6 +31,9 @@ def test_catalog_datasets_normalize_current_prices_and_release_metadata(
     assert release["has_variety"] is True
     assert release["has_process"] is True
     assert release["has_tasting_notes"] is True
+    assert release["primary_flavors"] == ["Bergamot", "Peach", "Strawberry"]
+    assert release["secondary_flavors"] == ["Honey"]
+    assert release["flavors"] == ["Bergamot", "Honey", "Peach", "Strawberry"]
     assert release["has_complete_package"] is True
     assert len(packages) == 1
     small = packages[0]
