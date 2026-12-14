@@ -12,6 +12,64 @@ import streamlit as st
 from coffee_tracker.analytics import RELEASE_COVERAGE_FIELDS, catalog_datasets
 from coffee_tracker.db import SessionLocal
 
+BASE_PROCESS_DEFINITIONS = {
+    "Washed": (
+        "The cherry is removed before drying. Fermentation and washing remove remaining "
+        "mucilage, often producing a clean, origin-forward cup."
+    ),
+    "Natural": (
+        "Coffee dries inside the whole cherry before the fruit is removed. This often "
+        "emphasizes fruit sweetness and a heavier body."
+    ),
+    "Honey": (
+        "The skin is removed but some mucilage remains on the parchment during drying. Red, "
+        "yellow, and black honey labels often describe different amounts or drying conditions."
+    ),
+    "Pulped Natural": (
+        "The pulp is removed while mucilage is retained during drying. The term overlaps "
+        "with honey processing and usage varies by origin."
+    ),
+    "Wet-Hulled": (
+        "Parchment is removed while the beans still have relatively high moisture, followed "
+        "by final drying. It is common in Indonesia and often associated with earthy, "
+        "full-bodied cups."
+    ),
+}
+SECONDARY_PROCESS_DEFINITIONS = {
+    "Anaerobic": (
+        "Coffee ferments in a sealed or oxygen-limited environment, changing fermentation "
+        "activity and flavor development."
+    ),
+    "Carbonic Maceration": (
+        "Whole cherries ferment in a carbon-dioxide-rich environment, adapted from "
+        "winemaking and typically used to create distinctive fruit notes."
+    ),
+    "Thermal Shock": (
+        "Coffee is exposed to controlled hot and/or cold temperature changes during "
+        "processing to influence fermentation and flavor."
+    ),
+    "Co-ferment": (
+        "Coffee ferments together with additional ingredients, such as fruit or botanicals, "
+        "to influence its flavor profile."
+    ),
+    "Yeast Inoculated": (
+        "Selected yeast cultures are added to guide fermentation rather than relying only "
+        "on naturally present microbes."
+    ),
+    "Lactic Fermentation": (
+        "Fermentation conditions encourage lactic acid bacteria and lactic acid production, "
+        "often used to shape acidity and texture."
+    ),
+    "Extended Fermentation": (
+        "Fermentation is intentionally prolonged beyond the producer's conventional duration "
+        "to alter flavor development."
+    ),
+    "Double Fermentation": (
+        "Coffee undergoes two distinct fermentation stages, which may use different "
+        "conditions or occur before and after washing."
+    ),
+}
+
 COVERAGE_LABELS = {
     "has_origin": "Origin",
     "has_region": "Region",
@@ -147,10 +205,15 @@ def release_prices(packages: pd.DataFrame) -> pd.DataFrame:
         origin_country=("origin_country", "first"),
         varieties=("varieties", "first"),
         base_process=("base_process", "first"),
+        additional_processes=("additional_processes", "first"),
+        roast_level=("roast_level", "first"),
         price_per_250g=("price_per_250g", "median"),
         price_per_18g=("price_per_18g", "median"),
     )
-    return metadata
+    metadata["roast_levels"] = metadata.roast_level.apply(
+        lambda value: [value] if pd.notna(value) else []
+    )
+    return metadata.drop(columns="roast_level")
 
 
 def price_summary(prices: pd.DataFrame, column: str, *, nested: bool = False) -> pd.DataFrame:
@@ -264,6 +327,44 @@ with overview_tab:
         bar_chart(counts, "additional_processes", "Most common additional processes")
         counts = count_values(releases, "origin_country", include_unknown=include_unknown)
         bar_chart(counts, "origin_country", "Most common origins")
+    st.subheader("Elevation by variety")
+    elevation_varieties = releases.dropna(subset=["altitude_midpoint_masl"]).explode("varieties")
+    elevation_varieties = elevation_varieties.dropna(subset=["varieties"])
+    if elevation_varieties.empty:
+        st.info("No variety-specific elevation data matches the current filters.")
+    else:
+        top_elevation_varieties = (
+            elevation_varieties.varieties.value_counts().head(10).index.tolist()
+        )
+        elevation_varieties = elevation_varieties[
+            elevation_varieties.varieties.isin(top_elevation_varieties)
+        ]
+        figure = px.box(
+            elevation_varieties,
+            x="varieties",
+            y="altitude_midpoint_masl",
+            points="all",
+            hover_data=["coffee", "roaster", "origin_country"],
+            labels={
+                "varieties": "Variety",
+                "altitude_midpoint_masl": "Elevation midpoint (MASL)",
+            },
+        )
+        st.plotly_chart(figure, width="stretch")
+        st.caption(
+            "Shows the ten most common varieties with elevation data. Points represent stated "
+            "range midpoints; single elevations remain single points."
+        )
+    with st.expander("Process glossary: base and secondary processes"):
+        base_definitions, secondary_definitions = st.columns(2)
+        with base_definitions:
+            st.markdown("**Base processes**")
+            for process, definition in BASE_PROCESS_DEFINITIONS.items():
+                st.markdown(f"**{process}:** {definition}")
+        with secondary_definitions:
+            st.markdown("**Secondary processes**")
+            for process, definition in SECONDARY_PROCESS_DEFINITIONS.items():
+                st.markdown(f"**{process}:** {definition}")
     st.subheader("Secondary process details")
     secondary_summary = secondary_process_summary(releases)
     if secondary_summary.empty:
@@ -335,11 +436,15 @@ with flavors_tab:
     if tagged.empty:
         st.info("No tagged coffees match these flavor filters.")
     else:
-        left, right = st.columns(2)
-        with left:
+        flavor_chart = st.radio(
+            "Flavor visualization",
+            ["Top single flavors", "Top paired flavors"],
+            horizontal=True,
+        )
+        if flavor_chart == "Top single flavors":
             common_flavors = count_values(tagged, "flavors", nested=True)
             bar_chart(common_flavors, "flavors", "Most common flavor tags", limit=20)
-        with right:
+        else:
             pairs = flavor_pairs(tagged).head(20)
             if pairs.empty:
                 st.info("Select coffees with at least two tags to see flavor pairs.")
@@ -445,10 +550,23 @@ with prices_tab:
     else:
         st.caption(
             "Each coffee contributes its median package price per 250 g, preventing bag and grind "
-            "variants from overweighting it. Averages and medians are then calculated per variety."
+            "variants from overweighting it. Averages and medians are then calculated per group."
         )
-        summary = price_summary(prices, "varieties", nested=True)
-        minimum_releases = st.slider("Minimum releases per variety", 1, 10, 1)
+        price_group = st.selectbox(
+            "Display cost by",
+            ["Variety", "Origin", "Base process", "Secondary process", "Roast level", "Roaster"],
+        )
+        group_settings = {
+            "Variety": ("varieties", True),
+            "Origin": ("origin_country", False),
+            "Base process": ("base_process", False),
+            "Secondary process": ("additional_processes", True),
+            "Roast level": ("roast_levels", True),
+            "Roaster": ("roaster", False),
+        }
+        group_column, group_nested = group_settings[price_group]
+        summary = price_summary(prices, group_column, nested=group_nested)
+        minimum_releases = st.slider(f"Minimum releases per {price_group.lower()}", 1, 10, 1)
         visible_summary = summary[summary.Releases >= minimum_releases]
         st.dataframe(
             money_columns(visible_summary),
@@ -460,32 +578,20 @@ with prices_tab:
                 if "$/" in column
             },
         )
-        top_varieties = visible_summary.head(12).varieties.tolist()
-        distribution = prices.explode("varieties")
-        distribution = distribution[distribution.varieties.isin(top_varieties)]
+        top_groups = visible_summary.head(12)[group_column].tolist()
+        distribution = prices.explode(group_column) if group_nested else prices.copy()
+        distribution = distribution[distribution[group_column].isin(top_groups)]
         if not distribution.empty:
             figure = px.box(
                 distribution,
-                x="varieties",
+                x=group_column,
                 y="price_per_250g",
                 points="all",
                 hover_data=["coffee", "roaster"],
-                title="Variety price distribution",
-                labels={"varieties": "Variety", "price_per_250g": "USD per 250 g"},
+                title=f"{price_group} price distribution",
+                labels={group_column: price_group, "price_per_250g": "USD per 250 g"},
             )
             st.plotly_chart(figure, width="stretch")
-        st.subheader("Price by origin")
-        origin_summary = price_summary(prices, "origin_country")
-        st.dataframe(
-            money_columns(origin_summary),
-            width="stretch",
-            hide_index=True,
-            column_config={
-                column: st.column_config.NumberColumn(format="$%.2f")
-                for column in origin_summary
-                if "$/" in column
-            },
-        )
 
 with origins_tab:
     st.subheader("Where is the coffee coming from?")

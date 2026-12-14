@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Explore single-origin coffees from local roasters. Compare flavors, origins, processes, and normalized retail prices." />
+    <meta name="theme-color" content="#f5f1e8" />
+    <title>Groundwork — A local coffee field guide</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>☕</text></svg>" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="Groundwork home">
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><path d="M10 12h18v11a9 9 0 0 1-18 0V12Z"/><path d="M28 15h3a5 5 0 0 1 0 10h-4M7 32h24M15 4c-3 3 3 4 0 7M23 4c-3 3 3 4 0 7"/></svg>
+        <span>groundwork<span class="brand-dot">.</span></span>
+      </a>
+      <nav class="main-nav" aria-label="Main navigation">
+        <a href="#explore">Explore</a>
+        <a href="#coffees">Coffees</a>
+        <a href="#roasters">Roasters</a>
+      </nav>
+      <a class="header-action" href="#coffees">Find your next cup <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <main id="main">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="pulse"></span> Independent roasters, one open catalog</p>
+          <h1 id="hero-title">Good coffee.<br /><em>Closer to home.</em></h1>
+          <p class="hero-intro">A field guide to remarkable beans roasted nearby. Follow a flavor, compare a price, or get lost in the details.</p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="#coffees">Explore the coffees <span aria-hidden="true">↓</span></a>
+            <a class="text-link" href="#explore">See the big picture <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="sun-disc"></div>
+          <svg viewBox="0 0 520 460" class="botanical">
+            <path class="stem" d="M266 431C265 319 259 217 296 85M268 340c-60-48-104-89-135-150M274 282c58-42 95-86 123-139M275 215c-43-33-70-67-85-112M286 141c33-25 52-51 67-83"/>
+            <path class="leaf" d="M135 193C65 183 54 122 55 91c62 0 105 34 80 102ZM194 108c-45-38-29-85-13-104 48 25 62 63 13 104ZM354 63c8-43 40-57 61-57 4 43-15 72-61 57ZM395 147c9-63 58-80 86-80 3 55-29 97-86 80Z"/>
+            <path class="leaf leaf-light" d="M267 340c-73 4-109-37-120-66 58-21 112 4 120 66ZM275 282c64 2 101-34 115-61-52-25-108-3-115 61Z"/>
+            <g class="berries"><circle cx="134" cy="189" r="15"/><circle cx="151" cy="207" r="13"/><circle cx="191" cy="104" r="14"/><circle cx="211" cy="119" r="12"/><circle cx="352" cy="58" r="14"/><circle cx="370" cy="71" r="12"/><circle cx="393" cy="143" r="15"/><circle cx="411" cy="158" r="13"/></g>
+          </svg>
+          <div class="art-note"><span>From soil</span><span>to cup</span></div>
+        </div>
+      </section>
+
+      <section class="catalog-stats" aria-label="Catalog summary">
+        <div><strong id="stat-coffees">—</strong><span>distinct coffees</span></div>
+        <div><strong id="stat-roasters">—</strong><span>local roasters</span></div>
+        <div><strong id="stat-origins">—</strong><span>origin countries</span></div>
+        <div><strong id="stat-price">—</strong><span>median per 250 g</span></div>
+      </section>
+
+      <section class="section explore-section" id="explore" aria-labelledby="explore-title">
+        <div class="section-heading">
+          <div><p class="eyebrow">The big picture</p><h2 id="explore-title">What’s brewing nearby</h2></div>
+          <p>A snapshot of the coffees in this collection. Select any bar to explore the beans behind it.</p>
+        </div>
+        <div class="dashboard-grid">
+          <article class="panel panel-wide">
+            <div class="panel-heading"><div><p class="kicker">TASTING NOTES</p><h3>A world of flavor</h3></div><div class="chart-switch" role="group" aria-label="Flavor visualization"><button id="flavor-singles" class="active" type="button" aria-pressed="true">Single flavors</button><button id="flavor-pairs" type="button" aria-pressed="false">Paired flavors</button></div></div>
+            <div id="flavor-chart" class="bar-chart" role="list" aria-label="Most common tasting notes"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-heading"><div><p class="kicker">ORIGINS</p><h3>Where the beans begin</h3></div></div>
+            <div id="origin-chart" class="donut-layout"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-heading"><div><p class="kicker">PRICE</p><h3 id="price-title">Cost by origin</h3></div><label class="chart-control">Cost by <select id="price-dimension"><option value="origin_country">Origin</option><option value="varieties">Varietal</option><option value="base_process">Process</option><option value="additional_processes">Secondary process</option><option value="roast_levels">Roast level</option><option value="roaster">Roaster</option></select></label></div>
+            <p class="panel-note chart-note">Median USD / 250 g</p>
+            <div id="price-chart" class="price-chart"></div>
+          </article>
+          <article class="panel panel-wide process-panel">
+            <div class="panel-heading"><div><p class="kicker">CRAFT</p><h3>Process makes a difference</h3></div><span class="panel-note">Releases by process</span></div>
+            <div id="process-chart" class="process-chart"></div>
+            <details class="process-glossary"><summary>Understand the processes <span>Base and secondary process glossary</span></summary><div class="glossary-grid">
+              <section><h4>Base processes</h4><dl>
+                <div><dt>Washed</dt><dd>The cherry is removed before drying. Fermentation and washing remove remaining mucilage, often producing a clean, origin-forward cup.</dd></div>
+                <div><dt>Natural</dt><dd>Coffee dries inside the whole cherry before the fruit is removed, often emphasizing fruit sweetness and a heavier body.</dd></div>
+                <div><dt>Honey</dt><dd>The skin is removed but some mucilage remains during drying. Red, yellow, and black honey labels often describe different amounts or drying conditions.</dd></div>
+                <div><dt>Pulped Natural</dt><dd>The pulp is removed while mucilage is retained during drying. This overlaps with honey processing, and usage varies by origin.</dd></div>
+                <div><dt>Wet-Hulled</dt><dd>Parchment is removed while beans still have relatively high moisture, followed by final drying. Common in Indonesia and often associated with earthy, full-bodied cups.</dd></div>
+              </dl></section>
+              <section><h4>Secondary processes</h4><dl>
+                <div><dt>Anaerobic</dt><dd>Coffee ferments in a sealed or oxygen-limited environment, changing fermentation activity and flavor development.</dd></div>
+                <div><dt>Carbonic Maceration</dt><dd>Whole cherries ferment in a carbon-dioxide-rich environment, adapted from winemaking to create distinctive fruit notes.</dd></div>
+                <div><dt>Thermal Shock</dt><dd>Coffee is exposed to controlled hot or cold temperature changes during processing to influence fermentation and flavor.</dd></div>
+                <div><dt>Co-ferment</dt><dd>Coffee ferments together with additional ingredients, such as fruit or botanicals, to influence its flavor profile.</dd></div>
+                <div><dt>Yeast Inoculated</dt><dd>Selected yeast cultures are added to guide fermentation rather than relying only on naturally present microbes.</dd></div>
+                <div><dt>Lactic Fermentation</dt><dd>Fermentation conditions encourage lactic acid bacteria and lactic acid production, shaping acidity and texture.</dd></div>
+                <div><dt>Extended Fermentation</dt><dd>Fermentation is intentionally prolonged beyond the producer’s conventional duration to alter flavor development.</dd></div>
+                <div><dt>Double Fermentation</dt><dd>Coffee undergoes two distinct fermentation stages, which may use different conditions or occur before and after washing.</dd></div>
+              </dl></section>
+            </div></details>
+          </article>
+          <article class="panel panel-wide">
+            <div class="panel-heading"><div><p class="kicker">ELEVATION × VARIETAL</p><h3>Higher ground</h3></div><span class="panel-note">Median MASL · click a variety to filter</span></div>
+            <div id="elevation-chart" class="price-chart elevation-chart"></div>
+          </article>
+        </div>
+        <p class="method-note">Prices are normalized to 250 g using each available coffee’s median package price. Flavor counts include distinct releases, not bag or grind variants.</p>
+      </section>
+
+      <section class="section coffee-section" id="coffees" aria-labelledby="coffee-title">
+        <div class="section-heading">
+          <div><p class="eyebrow">Find your next favorite</p><h2 id="coffee-title">Explore every coffee</h2></div>
+          <p id="catalog-date" class="catalog-date"></p>
+        </div>
+        <div class="browser-toolbar">
+          <label class="search-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span class="sr-only">Search coffees</span><input id="search" type="search" placeholder="Search coffee, roaster, tasting note…" autocomplete="off" /></label>
+          <label class="select-label"><span>Roaster</span><select id="roaster-filter"><option value="">All roasters</option></select></label>
+          <label class="select-label"><span>Origin</span><select id="origin-filter"><option value="">All origins</option></select></label>
+          <label class="select-label"><span>Process</span><select id="process-filter"><option value="">All processes</option></select></label>
+          <button id="more-filters-button" class="filter-button" type="button" aria-expanded="false" aria-controls="more-filters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg> More filters <span id="filter-count" hidden></span></button>
+        </div>
+        <div id="more-filters" class="more-filters" hidden>
+          <label class="select-label"><span>Variety</span><select id="variety-filter"><option value="">All varieties</option></select></label>
+          <label class="select-label"><span>Tasting note</span><select id="flavor-filter"><option value="">All tasting notes</option></select></label>
+          <label class="select-label"><span>Sort by</span><select id="sort"><option value="name">Name A–Z</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="roaster">Roaster</option></select></label>
+          <label class="check-label"><input id="available-filter" type="checkbox" /> In stock only</label>
+          <button id="clear-filters" class="text-button" type="button">Clear all filters</button>
+        </div>
+        <div class="results-heading"><p id="result-count" role="status" aria-live="polite"></p><div class="active-filters" id="active-filters"></div></div>
+        <div id="coffee-grid" class="coffee-grid"></div>
+        <div id="empty-state" class="empty-state" hidden><div aria-hidden="true">☕</div><h3>No coffees found</h3><p>Try removing a filter or searching for something broader.</p><button class="button button-primary" id="empty-clear" type="button">Clear filters</button></div>
+        <button id="show-more" class="button button-outline show-more" type="button" hidden>Show more coffees</button>
+      </section>
+
+      <section class="section roaster-section" id="roasters" aria-labelledby="roaster-title">
+        <div class="section-heading">
+          <div><p class="eyebrow">Know your roaster</p><h2 id="roaster-title">The people behind the beans</h2></div>
+          <p>Compare catalog range, favorite origins, and current prices across independent local roasters.</p>
+        </div>
+        <div id="roaster-grid" class="roaster-grid"></div>
+      </section>
+
+      <section class="about-strip">
+        <div><p class="eyebrow">A living catalog</p><h2>From the roaster’s shelf<br />to your screen.</h2></div>
+        <div><p>This static field guide is generated from the Coffee Tracker database. Details and prices reflect the latest published snapshot; visit the roaster for live availability.</p><a id="snapshot-link" href="./data/catalog.json" class="text-link">View the open data <span aria-hidden="true">↗</span></a></div>
+      </section>
+    </main>
+
+    <footer class="site-footer"><a class="brand" href="./">groundwork<span class="brand-dot">.</span></a><p>Made for curious coffee drinkers.</p><a href="#main">Back to top ↑</a></footer>
+
+    <dialog id="coffee-dialog" class="coffee-dialog" aria-labelledby="detail-title">
+      <button id="close-dialog" class="dialog-close" type="button" aria-label="Close coffee details">×</button>
+      <div id="coffee-detail"></div>
+    </dialog>
+    <noscript><p class="no-script">This interactive catalog needs JavaScript. You can still <a href="./data/catalog.json">download the coffee data</a>.</p></noscript>
+  </body>
+</html>

@@ -47,6 +47,7 @@ coffee-tracker list-scrapers
 coffee-tracker new-scraper --roaster example-roaster
 coffee-tracker scrape --roaster example-roaster --limit 5
 coffee-tracker scrape --all
+coffee-tracker export-site
 coffee-tracker test-scraper --roaster example-roaster --fixture-dir tests/fixtures/example_roaster
 coffee-tracker review list
 coffee-tracker review export --output review-queue.csv
@@ -68,14 +69,36 @@ coffee-tracker dashboard
 
 Open http://127.0.0.1:8501. Use `--host` and `--port` to change the bind address. The dashboard includes:
 
-- Overview charts for origins, varieties, base processes, and additional processes, plus secondary-process summaries and per-coffee drill-downs with original process text.
-- A flavor explorer using structured tasting-note tags, with common flavors, co-occurring pairs, origin/variety/process associations, any/all tag filters, and matching-coffee tables.
-- A price explorer with variety/origin summaries and distributions, normalized per 250 g and per 18 g dose, with base- and secondary-process filters.
+- Overview charts for origins, varieties, base processes, and additional processes, elevation-by-variety distributions, a process glossary, and secondary-process drill-downs with original process text.
+- A flavor explorer using structured tasting-note tags, with selectable single-flavor or paired-flavor charts, origin/variety/process associations, any/all tag filters, and matching-coffee tables.
+- A price explorer normalized per 250 g and per 18 g dose, with cost breakdowns by origin, variety, base process, secondary process, roast level, or roaster.
 - An origin map, origin-process heatmap, regional breakdowns, and elevation ranges.
 - Roaster specialization tables and metadata-completeness heatmaps.
 - A searchable coffee browser with description keyword search, flavor-tag filters, current package prices, and product links.
 
 Popularity counts use distinct releases rather than package variants. Price summaries first take each release's median normalized package price, preventing bag sizes and grinds from overweighting coffees with more variants. Sold-out prices are excluded by default in the price explorer. Unknown values remain unknown and can optionally appear in popularity charts. Data is cached for five minutes; use **Refresh database** after scraping or importing reviews.
+
+## Static field guide and GitHub Pages
+
+`site/` contains a responsive, dependency-free public field guide. It offers selectable single/paired flavor charts, elevation-by-varietal visualization, a base/secondary process glossary, and price breakdowns by origin, varietal, process, secondary process, roast level, or roaster. It also includes a searchable and filterable coffee catalog, roaster comparisons, full origin and package details, and normalized price history. Each coffee detail has a shareable URL. The included snapshot is **clearly labeled fictional demo data**, so the site can be previewed without a database.
+
+Publish a fresh snapshot from PostgreSQL after scraping or reviewing data:
+
+```bash
+export DATABASE_URL='postgresql+psycopg://coffee:coffee@localhost:5432/coffee_tracker'
+coffee-tracker export-site
+```
+
+This replaces `site/data/catalog.json` with current releases, packages, roaster locations, and all price observations. Only public catalog data is exported; database credentials and extraction/review records are not. To update the published site, commit the changed snapshot with the rest of `site/`.
+
+Preview locally without a build step:
+
+```bash
+python3 -m http.server 8765 --bind 127.0.0.1 --directory site
+# Open http://127.0.0.1:8765 (use another port if this one is occupied)
+```
+
+The workflow in `.github/workflows/pages.yml` deploys `site/` when it changes on `main`. In the GitHub repository, open **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**. Project-site URLs such as `/coffee-tracker/` are supported; no URL rewriting or server-side code is needed. A scheduled scrape can likewise run `coffee-tracker export-site` and commit the resulting snapshot whenever automated publishing is desired.
 
 ## Manual spreadsheet review
 
@@ -120,6 +143,8 @@ Imports are atomic: any invalid, duplicate, or stale row prevents all changes an
 - `scrapers/roasters/`: one module per roaster.
 - `alembic/`: database migrations and lookup seeds.
 - `queries/`: current-price and analytics SQL.
+- `site/`: static public field guide and its published JSON snapshot.
+- `coffee_tracker/site_export.py`: public catalog and price-history exporter.
 - `tests/fixtures/`: saved HTML used for offline parser tests.
 
 Raw HTML is archived under `data/raw_pages/` and excluded from git. Product URLs are canonicalized by removing fragments and common tracking parameters.

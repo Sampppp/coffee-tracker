@@ -23,6 +23,7 @@ from coffee_tracker.review import (
 )
 from coffee_tracker.schemas import RawCoffeeProduct
 from coffee_tracker.scrape import scrape_roaster
+from coffee_tracker.site_export import export_catalog
 from scrapers.base import ProductPage
 from scrapers.registry import create_scraper, registered_scrapers
 
@@ -99,6 +100,25 @@ def dashboard(
             "false",
         ],
         check=False,
+    )
+
+
+@app.command("export-site")
+def export_site(
+    output: Path = typer.Option(
+        Path("site/data/catalog.json"),
+        "--output",
+        "-o",
+        help="Destination for the public JSON snapshot",
+    ),
+) -> None:
+    """Export the current catalog and price history for the static field guide."""
+    with SessionLocal() as session:
+        snapshot = export_catalog(session, output)
+    typer.echo(
+        f"Exported {len(snapshot['releases'])} coffees, "
+        f"{len(snapshot['packages'])} packages, and "
+        f"{len(snapshot['price_history'])} price observations to {output}"
     )
 
 
